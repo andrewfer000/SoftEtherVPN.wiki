@@ -545,6 +545,16 @@ sudo ip route add ::/0 via $ETH_GATEWAY6  metric 1023 dev enp0s25
 sudo ip route add $VPN_IP6_SUBNET via $ETH_GATEWAY6 metric 255 dev $ETH_INTERFACE
 ```
 
+`sudo chmod +x policyrouting.sh`
+
+`sudo ./policyrouting.sh`
+
+You can confirm the rules by running the following commands-
+
+`ip route show table vpn_table`
+
+`ip -6 route show table vpn_table`
+
 ### Importing your SSL Certicates
 
 Honestly the best thing to do as of now, especially if you run the VPS in the cloud, is to generate Let's Encrypt SSL certificates the same way you would for any other virtual host on the VPS. (refer to this [article's section](https://github.com/SoftEtherVPN/SoftEtherVPN/wiki/Running-a-HTTPS-Website-and-SoftEtherVPN-along-side-each-other.#second-and-later-sites)) and then send the public key (fullchain.pem) and private key (privkey.pem) over to the vClient via SCP or SFTP. 
