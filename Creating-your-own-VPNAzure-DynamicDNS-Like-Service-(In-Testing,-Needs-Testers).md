@@ -466,7 +466,7 @@ On Linux, If you compiled SoftEtherVPN from source on your vClient already then 
 
 I am going to assume you setup SoftEtherVPN server for the vClient the same way as the VPS (a.k.a compiled to `/home/user/SoftEtherVPN` or `/root/SoftEtherVPN`
 
-When you compiled the SoftEtherVPN Server to run on your vClient, that also compiled the VPN Client as well. Run `./SoftEtherVPN/build/vpnclient start` and then `sudo ./SoftEtherVPN/build/vpncmd` Select `2` this time to configure the client
+When you compiled the SoftEtherVPN Server to run on your vClient, that also compiled the VPN Client as well. Run `sudo ./SoftEtherVPN/build/vpnclient start` and then `sudo ./SoftEtherVPN/build/vpncmd` Select `2` this time to configure the client
 
 In the client, run the following
 
@@ -485,11 +485,11 @@ Connect to the VPS
 `AccountConnect VPS`
 
 
-Get the MAC address from the `vpn_xxx` interface copy and paste it on the VPS into `/etc/ethers` add a space and type the desired IPv4 next to it. Restart dnsmasq if needed. This will allow you to always have the same IPv4 address for this client. Meaning when you port forward or use SSLH you only need to set the IP once.  
+Get the MAC address from the `vpn_vps` interface copy and paste it on the VPS into `/etc/ethers` add a space and type the desired IPv4 next to it. Restart dnsmasq if needed. This will allow you to always have the same IPv4 address for this client. Meaning when you port forward or use SSLH you only need to set the IP once. For example: `5A:2E:1F:6A:3E:1D 172.18.0.5`
 
 
 Once you set a static IP and restarted DNSMasq on the VPS, run this command on the vClient to get the IP.
-`sudo dhclient`
+`sudo dhclient vpn_vps` 
 
 On the VPS again, run this command. Replace SERVERIP with the IP of your public interface. Copy and paste the command in the `softether-iptables.sh` file we made eariler so it's presistant on reboots.
 
@@ -545,15 +545,39 @@ sudo ip route add ::/0 via $ETH_GATEWAY6  metric 1023 dev enp0s25
 sudo ip route add $VPN_IP6_SUBNET via $ETH_GATEWAY6 metric 255 dev $ETH_INTERFACE
 ```
 
-`sudo chmod +x policyrouting.sh`
+## Creating a Service
 
-`sudo ./policyrouting.sh`
+This will allow your system to auto-connect to the VPS. Be sure to set the paths to your SoftEther installation. If you do not start your vClients vpn server as a service you could also throw in `ExecStartPost=/home/user/SoftEtherVPN/build/vpnserver start` to start the VPN server after the vClient connected. **NOTE** you may need to change the `/bin/sleep/02` commands to somthing longer based on your environment. 
 
-You can confirm the rules by running the following commands-
+`sudo nano /etc/systemd/system/vclientconnect.service`
 
-`ip route show table vpn_table`
+```
+[Unit]
+Description=Automaticly connects vClient to VPS on boot.
+After=network.target
 
-`ip -6 route show table vpn_table`
+[Service]
+Type=forking
+ExecStart=/home/user/SoftEtherVPN/build/vpnclient start
+ExecStop=/home/user/SoftEtherVPN/build/vpnclient stop
+ExecStartPost=/bin/sleep 02
+ExecStartPost=/home/user/SoftEtherVPN/build/vpncmd 127.0.0.1 /CLIENT /CMD:AccountConnect vps
+ExecStartPost=/bin/sleep 02
+ExecStartPost=/bin/bash dhclient vpn_vps
+ExecStartPost=/bin/sleep 02
+ExecStartPost=/bin/bash /home/user/policyrouting.sh
+ExecStopPost=/home/user/SoftEtherVPN/build/vpncmd 127.0.0.1 /CLIENT /CMD:AccountDisconnect vps
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`sudo systemctl enable vclientconnect.service`
+
+Test the service by rebooting.
+
+`reboot`
 
 ### Importing your SSL Certicates
 
@@ -633,5 +657,3 @@ This is probobly pointless.
 ## Final Note
 
 Thank You. This took a long time and I hope it benifits the community. I will be happy to see users push this to it's limits and share their results and even suggest improvements. We will continute discussion on this in my [post](https://github.com/SoftEtherVPN/SoftEtherVPN/discussions/1473) 
-
-  
