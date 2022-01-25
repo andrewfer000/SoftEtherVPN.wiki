@@ -379,12 +379,11 @@ ip6tables -A OUTPUT -j ACCEPT
 #######################################################################################
 #       End of Base IPTables Rules
 #######################################################################################
-#Port Fowarding Example
-iptables -t nat -A PREROUTING -d $VPNEXTERNALIP -p tcp --dport 5556 -j DNAT --to-dest 172.18.0.57:5556
-iptables -t filter -A INPUT -p tcp -d 172.18.0.57 --dport 5556 -j ACCEPT
 
 # Enable SSLH's rules
 bash /usr/local/sbin/server_tproxy_add.sh
+# Run other scripts. Such as port forwarding if desired. 
+#bash /root/portforwardA.sh
 ```
 
 `chmod +x /root/softether-iptables.sh`
@@ -541,7 +540,7 @@ sudo ip6tables -A OUTPUT -t mangle -j CONNMARK --restore-mark
 sudo ip -6 rule add priority 1000 fwmark 0x5 table $VPN_TABLE
 sudo ip -6 route add table $VPN_TABLE ::/0 via $VPS_TAP_SOFT_IP6 dev $VPN_INTERFACE src $VPN_INTERFACE_IP6
 # Only Enable these two if you have an IPv6 from your ISP
-sudo ip route add ::/0 via $ETH_GATEWAY6  metric 1023 dev enp0s25
+sudo ip route add ::/0 via $ETH_GATEWAY6  metric 1023 dev $ETH_INTERFACE
 sudo ip route add $VPN_IP6_SUBNET via $ETH_GATEWAY6 metric 255 dev $ETH_INTERFACE
 ```
 
@@ -597,9 +596,13 @@ Exit the file and run
 
 You should now be able to connect to your VPN server at home using the public IP of the cloud VPS! Connect to the VPN server on a client device using the `server2.mydomain.tld` hostname that points to the VPS and use the username, password, and hub you configured on your vCleint's VPN server. If you have issues. One of the first things you should try to do is ping the vClient's IP from the VPS to ensure the vClient and VPS can talk to each other.
 
+# Optional and Extra steps
+
 ## Optional - 1:1 NAT Example
 
-1:1 NAT can be useful if you have a Failover IP. Failover IPs + 1:1 NAT are a cheap and easy way get a "Dedicated IP" on a vClient. If you can set virtual MAC addresses such as on an OVH/SYS Dedicated server. There is a way for you to use the bridge feature in SoftEtherVPN to get public address directly on a vClient. But I won't go into that here (yet). Do the following on the VPS **AFTER** buying a Failover IP and configuring it to the VPS.
+1:1 NAT can be useful if you have a Failover IP. Failover IPs + 1:1 NAT are a cheap and easy way get a "Dedicated IP" on a vClient. If you can set virtual MAC addresses such as on an OVH/SYS Dedicated server. There is a way for you to use the bridge feature in SoftEtherVPN to get public address directly on a vClient. But I won't go into that here (yet). Do the following on the VPS **AFTER** buying a Failover IP and configuring it to the VPS. You do NOT need to configure port fowarding on the VPS for IPv6. That is managed directly by the vClient. 
+
+**Based on my testing, Port Forwarding in IPtables takes president over local VPS applications listening on an IP/Port. Please keep that in mind when allocating ports to vClients!**
 
 `sudo nano 1to1NAT-serverA.sh`
 
@@ -628,6 +631,72 @@ To get it to auto apply at boot. Drop this command in the bottom of `softether-i
 Now any service you open up on the vClient should be accessible from the external (Failover) IP address. Don't forget to set the VPN as the default gateway or setup rule based routing as described below or you may encounter problems. 
 
 
+## Optional- Single Port Forwarding
+
+You may want multiple vClients to share a single IP address but still have services out on the public internet. You do NOT need to configure port fowarding on the VPS for IPv6. That is managed directly by the vClient.
+
+**Based on my testing, Port Forwarding in IPtables takes president over local VPS applications listening on an IP/Port. Please keep that in mind when allocating ports to vClients!**
+
+`sudo nano portforwardA.sh`
+
+```
+EXTERNALIP=155.222.76.33 #The IP public address you want the port to be open on
+CLIENTIP=172.18.0.57 #The vClient's IP Address where you want to send traffic directed at the port
+EXTERNALPORT=25565 #The port to be open on the public IP on the VPS
+INTERNALPORT=25565 #The port that is being listened to on the vClient
+PROTO=tcp #The protocol of the application
+
+iptables -t nat -A PREROUTING -d $EXTERNALIP -p $PROTO --dport $EXTRENALPORT -j DNAT --to-dest $INTERNALIP:$INTERNALPORT
+
+# May Not be needed. Enable below command if the first one alone does not work.
+#iptables -t filter -A INPUT -p $PROTO -d $INTERNALIP --dport $EXTERNALPORT -j ACCEPT
+
+# Forward vClient to internet if you haven't done so allready
+iptables -t nat -A POSTROUTING -s $INTERNALIP -j SNAT --to-source $EXTERNALIP
+```
+
+`sudo chmod +x PortforwardA.sh`
+
+`sudo ./portforwardA.sh`
+
+To get it to auto apply at boot. Drop this command in the bottom of `softether-iptables.sh`
+
+`bash portfowardA.sh`
+
+
+## Optional- Range Port Forwarding
+
+If 1:1 NAT is off the table, but you are using an application such as an FTP Server and need multiple ports opened for it to function. Here is an example on opening a port range. Please note that the VPS and vClient must forward the same port range.
+
+**Based on my testing, Port Forwarding in IPtables takes president over local VPS applications listening on an IP/Port. Please keep that in mind when allocating ports to vClients!**
+
+`sudo nano portforwardB.sh`
+
+```
+EXTERNALIP=155.222.76.33 #The IP public address you want the port to be open on
+CLIENTIP=172.18.96.69 #The vClient's IP Address where you want to send traffic directed at the port
+PORTSTART=32400 #The port at the begining of the range.
+PORTEND=32555 #The port at the end of the range.
+PROTO=tcp #The protocol of the application
+
+iptables -t nat -A PREROUTING -d $EXTERNALIP -p $PROTO --dport $PORTSTART:$PORTEND -j DNAT --to $INTERNALIP --sport $PORTSTART:$PORTEND
+iptables -t nat -A POSTROUTING -d $CLIENTIP -p $PROTO --dport $PORTSTART:$PORTEND -j SNAT --to $EXTERNALIP --sport $PORTSTART:$PORTEND
+# May Not be needed. Enable below command if the first one alone does not work.
+#iptables -t nat -A INPUT -p $PROTO --dport $PORTSTART:$PORTEND -j ACCEPT
+
+# Forward vClient to internet if you haven't done so allready
+iptables -t nat -A POSTROUTING -s $INTERNALIP -j SNAT --to-source $EXTERNALIP
+```
+
+`sudo chmod +x PortforwardB.sh`
+
+`sudo ./portforwardB.sh`
+
+To get it to auto apply at boot. Drop this command in the bottom of `softether-iptables.sh`
+
+`bash portfowardB.sh`
+
+
 # Final Notes
 
 ## First off,
@@ -652,7 +721,11 @@ There is a PR in the works that will allow for multi-domain certifcates which wi
 
 This is probobly pointless.
 
-6. Help me smooth this out by adding more automation and maybe even implment this as an offical method in the SoftEther Software.
+6. ~~Help me smooth this out by adding more automation~~ and maybe even implment this as an offical method in the SoftEther Software.
+
+I added many scripts to help automate the process. However it can be improved by incorparating the vClient portion into SE Server Itself.
+
+7. As I learn more I will keep adding more to this. However I am considering splitting this up into multiple pages due to the fact that some of the optional stuff goes a little off topic. I may also split the Sevrer and vClient into seprate articles to help get users settled.
 
 ## Final Note
 
