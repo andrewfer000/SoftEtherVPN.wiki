@@ -29,20 +29,20 @@ The solution is to create your own VPNAzure + DynamicDNS like service that can b
 
 ### Cons:
 
-* Can be complex to setup for both the Server Admin and the vClients. Requires intermediate knowledge of computer networking to get working. 
+* Can be complex to setup for both the Server Admin and the Backends. Requires intermediate knowledge of computer networking to get working. 
 * Costs Money for a VPS. (However this can be as low as $3/mo with some providers)
-* VPS eats a LOT of bandwidth (expect 2TB+/mo per heavy-use vClient)
+* VPS eats a LOT of bandwidth (expect 2TB+/mo per heavy-use Backend)
 * Guide still may be incomplete, and problems with SoftEtherVPN itself lead to some limitations at the moment. 
 
 ![Proxy](https://user-images.githubusercontent.com/9620913/131081027-10a08f82-685f-49cc-a2db-70674d9bdcb6.png)
 
 # The Guide
 ## Terminology
-**Server/VPS-** The "VPNAzure" server you will be hosting.
+**Server/VPS/Frontend-** The "VPNAzure" server you will be hosting.
 
-**vClients-** Your VPN Server hosted behind the firewall (such as your home server)
+**vClients/Backend-** Your VPN Server hosted behind the firewall (such as your home server)
 
-**Client(s)/Device(s)-** Client devices that will connect to the vclient through the server
+**Client(s)/Device(s)-** Client devices that will connect to the Backend through the Frontend
 
 ## Inital Domain Setup
 Create A records pointing to your domain for the following hosts via your Domain Name Provider's DNS panel.
@@ -51,9 +51,9 @@ Create A records pointing to your domain for the following hosts via your Domain
 
 `vpn`.yourdomain.tld:  SoftEther's subdomain
 
-`server2`.yourdomain.tld: Your first vClient's subdomain
+`server2`.yourdomain.tld: Your first Backends's subdomain
 
-Add more subdomains later for future vClients or Services.
+Add more subdomains later for future Backends or Services.
 
 Create AAAA records pointing to your domain for the following hosts via your Domain Name Provider's DNS panel.
 
@@ -61,16 +61,16 @@ Create AAAA records pointing to your domain for the following hosts via your Dom
 
 `vpn6`.yourdomain.tld:  SoftEther's subdomain Point this to the Server's IPv6 Address
 
-`server2`.yourdomain.tld: Your first vClient's subdomain POINT THIS TO THE vClient's IPv6 ADDRESS ONCE IT'S ASSIGNED!
+`server2`.yourdomain.tld: Your first Backend's subdomain POINT THIS TO THE Backend's IPv6 ADDRESS ONCE IT'S ASSIGNED!
 
 
-Add more subdomains later for future vClients or Services
+Add more subdomains later for future Backends or Services
 
 ## Initial Server Setup
 
-The first thing you need to do is buy a VPS from a reliable provider that will give you a dedicated IPv4 address. Some of the best services to choose from being OVHCloud, DigitalOcean, Linode, Contabo, etc. If you can get a routeable /64 IPv6 address that would be a nice to have as well. I would suggest Debian 10 or 11 or Ubuntu 20.04 for the operating system. Feel free to purchase additional IPv4s if you want your vclients to have access to it's own IPv4.
+The first thing you need to do is buy a VPS from a reliable provider that will give you a dedicated IPv4 address. Some of the best services to choose from being OVHCloud, DigitalOcean, Linode, Contabo, etc. If you can get a route-able /64 IPv6 address that would be a nice to have as well. I would suggest Debian 10 or 11 or Ubuntu 20.04 for the operating system. Feel free to purchase additional IPv4s if you want your Backends to have access to it's own IPv4.
 
-If your VPS does not come with a routeable IPv6 /64 subnet, I would highly suggest creating a Tunnelbroker account with Hurricane Electric and getting a /64 subnet from them. It's Free to sign up and use and will allow your vclients to have their own, globally routable IPv6 address. Also IPv6 is the future so might as well get it set up now! 
+If your VPS does not come with a routeable IPv6 /64 subnet, I would highly suggest creating a Tunnelbroker account with Hurricane Electric and getting a /64 subnet from them. It's Free to sign up and use and will allow your Backends to have their own, globally routable IPv6 address. Also IPv6 is the future so might as well get it set up now! 
 
 Once you logged in as root and got situated (setting up IPv6, etc..) you will need to run updates to ensure your server is running the most recent versions of software available to ensure everything works. On Debian/Ubuntu systems (which is what I will be using throughout this guide), run `sudo apt update && sudo apt upgrade` if on Debian and `sudo` is not installed run `apt install sudo` as root. 
 
@@ -79,7 +79,7 @@ Once you logged in as root and got situated (setting up IPv6, etc..) you will ne
 ## Compiling and Installing the Software
 The software that we will be using is as follows
 
-1. SoftEtherVPN for connecting the vclients to the VPS
+1. SoftEtherVPN for connecting the Backends to the VPS
 
 2. DNSmasq for managing and distributing IPv4 and IPv6 addresses
 
@@ -180,8 +180,8 @@ dhcp-no-override
 # All of your clients can have a real and unique IPv6 address.
 # you can try slaac,ra-only | slaac,ra-names | slaac,ra-stateless in case you have trouble connecting
 
-# For tunnelbroker, assign your ROUTABLE ip address to the tunnel interface and addresses in softether and dnsmasq
-dhcp-range=tap_soft,2001:0475:012d:0420:0000:0000:0000:0001,2001:0475:012d:0420:FFFF:FFFF:FFFF:FFFF,slaac,ra-stateless,64,infinite
+# For tunnelbroker, assign your ROUTABLE ip address to the tunnel interface and addresses in softether and dnsmasq If you have problems you can swith out ra-names with ra-stateless and see if that helps.
+dhcp-range=tap_soft,2001:0475:012d:0420:0000:0000:0000:0001,2001:0475:012d:0420:FFFF:FFFF:FFFF:FFFF,slaac,ra-names,64,infinite
 quiet-ra
 
 # Let's advertise ourself as a DNSSec server.
@@ -450,22 +450,22 @@ systemctl enable dnsmasq
 sudo reboot
 ```
 
-# vClient Configuration
+# Backend Server Configuration
 
 ## Microsoft Windows
 
-On Windows, Install and configure SoftEtherVPN Server and SoftEtherVPN Client on your machine. For IPv6, Disable temporary IPv6 addresses using the proper command for your operating system. Configure and Connect VPN Client on the vClient to the VPS Server. Configure your firewall if needed and you should be rolling.  
+On Windows, Install and configure SoftEtherVPN Server and SoftEtherVPN Client on your machine. For IPv6, Disable temporary IPv6 addresses using the proper command for your operating system. Configure and Connect VPN Client on the Backend to the VPS Server. Configure your firewall if needed and you should be rolling.  
 
 ## GNU/Linux
 
-On Linux, If you compiled SoftEtherVPN from source on your vClient already then the latest VPN Client will also be located in the `SoftEtherVPN/build` directory. Run `vpnclient start` and then use `vpncmd` to configure a connection. Name the virtual NIC `vps` or something you will remember. It's important for later. Run 
+On Linux, If you compiled SoftEtherVPN from source on your Backend already then the latest VPN Client will also be located in the `SoftEtherVPN/build` directory. Run `vpnclient start` and then use `vpncmd` to configure a connection. Name the virtual NIC `vps` or something you will remember. It's important for later. Run 
 
 
 ### SoftEther Client Setup
 
-I am going to assume you setup SoftEtherVPN server for the vClient the same way as the VPS (a.k.a compiled to `/home/user/SoftEtherVPN` or `/root/SoftEtherVPN`
+I am going to assume you setup SoftEtherVPN server for the Backend the same way as the VPS (a.k.a compiled to `/home/user/SoftEtherVPN` or `/root/SoftEtherVPN`
 
-When you compiled the SoftEtherVPN Server to run on your vClient, that also compiled the VPN Client as well. Run `sudo ./SoftEtherVPN/build/vpnclient start` and then `sudo ./SoftEtherVPN/build/vpncmd` Select `2` this time to configure the client
+When you compiled the SoftEtherVPN Server to run on your Backend, that also compiled the VPN Client as well. Run `sudo ./SoftEtherVPN/build/vpnclient start` and then `sudo ./SoftEtherVPN/build/vpncmd` Select `2` this time to configure the client
 
 In the client, run the following
 
@@ -487,7 +487,7 @@ Connect to the VPS
 Get the MAC address from the `vpn_vps` interface copy and paste it on the VPS into `/etc/ethers` add a space and type the desired IPv4 next to it. Restart dnsmasq if needed. This will allow you to always have the same IPv4 address for this client. Meaning when you port forward or use SSLH you only need to set the IP once. For example: `5A:2E:1F:6A:3E:1D 172.18.0.5`
 
 
-Once you set a static IP and restarted DNSMasq on the VPS, run this command on the vClient to get the IP.
+Once you set a static IP and restarted DNSMasq on the VPS, run this command on the Backend to get the IP.
 `sudo dhclient vpn_vps` 
 
 On the VPS again, run this command. Replace SERVERIP with the IP of your public interface. Copy and paste the command in the `softether-iptables.sh` file we made eariler so it's presistant on reboots.
@@ -546,13 +546,13 @@ sudo ip route add $VPN_IP6_SUBNET via $ETH_GATEWAY6 metric 255 dev $ETH_INTERFAC
 
 ## Creating a Service
 
-This will allow your system to auto-connect to the VPS. Be sure to set the paths to your SoftEther installation. If you do not start your vClients vpn server as a service you could also throw in `ExecStartPost=/home/user/SoftEtherVPN/build/vpnserver start` to start the VPN server after the vClient connected. **NOTE** you may need to change the `/bin/sleep/02` commands to somthing longer based on your environment. 
+This will allow your system to auto-connect to the VPS. Be sure to set the paths to your SoftEther installation. If you do not start your Backends vpn server as a service you could also throw in `ExecStartPost=/home/user/SoftEtherVPN/build/vpnserver start` to start the VPN server after the Backend connected. **NOTE** you may need to change the `/bin/sleep/02` commands to somthing longer based on your environment. 
 
 `sudo nano /etc/systemd/system/vclientconnect.service`
 
 ```
 [Unit]
-Description=Automaticly connects vClient to VPS on boot.
+Description=Automaticly connects Backends to VPS on boot.
 After=network.target
 
 [Service]
@@ -580,13 +580,13 @@ Test the service by rebooting.
 
 ### Importing your SSL Certicates
 
-Honestly the best thing to do as of now, especially if you run the VPS in the cloud, is to generate Let's Encrypt SSL certificates the same way you would for any other virtual host on the VPS. (refer to this [article's section](https://github.com/SoftEtherVPN/SoftEtherVPN/wiki/Running-a-HTTPS-Website-and-SoftEtherVPN-along-side-each-other.#second-and-later-sites)) and then send the public key (fullchain.pem) and private key (privkey.pem) over to the vClient via SCP or SFTP. 
+Honestly the best thing to do as of now, especially if you run the VPS in the cloud, is to generate Let's Encrypt SSL certificates the same way you would for any other virtual host on the VPS. (refer to this [article's section](https://github.com/SoftEtherVPN/SoftEtherVPN/wiki/Running-a-HTTPS-Website-and-SoftEtherVPN-along-side-each-other.#second-and-later-sites)) and then send the public key (fullchain.pem) and private key (privkey.pem) over to the Backend via SCP or SFTP. 
 
-So far this has been one of the biggest hallenges/problems with this whole thing. The first problem being **How can the vClient securely generate SSL certificates from Let's Encrypt?** and the second problem being **If the only way is to generate the SSL certificate on the VPS, How do we allow users to securely download their Let's Encrypt Certificate from the VPS in the cloud and how does this VPS keep it private from other users and even the service operator?**  
+So far this has been one of the biggest hallenges/problems with this whole thing. The first problem being **How can the Backend securely generate SSL certificates from Let's Encrypt?** and the second problem being **If the only way is to generate the SSL certificate on the VPS, How do we allow users to securely download their Let's Encrypt Certificate from the VPS in the cloud and how does this VPS keep it private from other users and even the service operator?**  
 
 ### Add the host in SSLH
 
-Insert the following in the `/etc/sslh/sslh.cfg` file on the VPS. Be sure to check your syntax! Use the IP address assocaited with the vClient. 
+Insert the following in the `/etc/sslh/sslh.cfg` file on the VPS. Be sure to check your syntax! Use the IP address assocaited with the Backend. 
 
 `,{ name: "tls"; sni_hostnames: [ "server2.mydomain.tld" ]; host: "172.18.XXX.XXX"; port: "5555"; log_level: 1; }`
 
@@ -594,21 +594,21 @@ Exit the file and run
 
 `sudo systemctl restart sslh.service`
 
-You should now be able to connect to your VPN server at home using the public IP of the cloud VPS! Connect to the VPN server on a client device using the `server2.mydomain.tld` hostname that points to the VPS and use the username, password, and hub you configured on your vCleint's VPN server. If you have issues. One of the first things you should try to do is ping the vClient's IP from the VPS to ensure the vClient and VPS can talk to each other.
+You should now be able to connect to your VPN server at home using the public IP of the cloud VPS! Connect to the VPN server on a client device using the `server2.mydomain.tld` hostname that points to the VPS and use the username, password, and hub you configured on your vCleint's VPN server. If you have issues. One of the first things you should try to do is ping the Backend's IP from the VPS to ensure the Backends and VPS can talk to each other.
 
 # Optional and Extra steps
 
 ## Optional - 1:1 NAT Example
 
-1:1 NAT can be useful if you have a Failover IP. Failover IPs + 1:1 NAT are a cheap and easy way get a "Dedicated IP" on a vClient. If you can set virtual MAC addresses such as on an OVH/SYS Dedicated server. There is a way for you to use the bridge feature in SoftEtherVPN to get public address directly on a vClient. But I won't go into that here (yet). Do the following on the VPS **AFTER** buying a Failover IP and configuring it to the VPS. You do NOT need to configure port fowarding on the VPS for IPv6. That is managed directly by the vClient. 
+1:1 NAT can be useful if you have a Failover IP. Failover IPs + 1:1 NAT are a cheap and easy way get a "Dedicated IP" on a Backend. If you can set virtual MAC addresses such as on an OVH/SYS Dedicated server. There is a way for you to use the bridge feature in SoftEtherVPN to get public address directly on a Backend. But I won't go into that here (yet). Do the following on the VPS **AFTER** buying a Failover IP and configuring it to the VPS. You do NOT need to configure port fowarding on the VPS for IPv6. That is managed directly by the Backend. 
 
-**Based on my testing, Port Forwarding in IPtables takes president over local VPS applications listening on an IP/Port. Please keep that in mind when allocating ports to vClients!**
+**Based on my testing, Port Forwarding in IPtables takes president over local VPS applications listening on an IP/Port. Please keep that in mind when allocating ports to Backends!**
 
 `sudo nano 1to1NAT-serverA.sh`
 
 ```
-INTERNALIP=172.18.0.57   # The vClient's IP
-EXTERNALIP=54.XXX.XXX.XXX  # The Failover/Secondary IP you want to assign to the vClient
+INTERNALIP=172.18.0.57   # The Backend's IP
+EXTERNALIP=54.XXX.XXX.XXX  # The Failover/Secondary IP you want to assign to the Backend
 INTERFACE=eth0  # The interface the Failover IP is configured on. (Do NOT include the ID, i.e eth0:0 will still be eth0) 
 
 iptables -t nat -A POSTROUTING -o $INTERFACE -s $INTERNALIP -j SNAT --to-source $EXTERNALIP
@@ -628,22 +628,22 @@ To get it to auto apply at boot. Drop this command in the bottom of `softether-i
 
 `bash 1to1NAT-serverA.sh`
 
-Now any service you open up on the vClient should be accessible from the external (Failover) IP address. Don't forget to set the VPN as the default gateway or setup rule based routing as described below or you may encounter problems. 
+Now any service you open up on the Backend should be accessible from the external (Failover) IP address. Don't forget to set the VPN as the default gateway or setup rule based routing as described below or you may encounter problems. 
 
 
 ## Optional- Single Port Forwarding
 
-You may want multiple vClients to share a single IP address but still have services out on the public internet. You do NOT need to configure port fowarding on the VPS for IPv6. That is managed directly by the vClient.
+You may want multiple Backends to share a single IP address but still have services out on the public internet. You do NOT need to configure port fowarding on the VPS for IPv6. That is managed directly by the Backends.
 
-**Based on my testing, Port Forwarding in IPtables takes president over local VPS applications listening on an IP/Port. Please keep that in mind when allocating ports to vClients!**
+**Based on my testing, Port Forwarding in IPtables takes president over local VPS applications listening on an IP/Port. Please keep that in mind when allocating ports to Backends!**
 
 `sudo nano portforwardA.sh`
 
 ```
 EXTERNALIP=155.222.76.33 #The IP public address you want the port to be open on
-CLIENTIP=172.18.0.57 #The vClient's IP Address where you want to send traffic directed at the port
+CLIENTIP=172.18.0.57 #The Backend's IP Address where you want to send traffic directed at the port
 EXTERNALPORT=25565 #The port to be open on the public IP on the VPS
-INTERNALPORT=25565 #The port that is being listened to on the vClient
+INTERNALPORT=25565 #The port that is being listened to on the Backend
 PROTO=tcp #The protocol of the application
 
 iptables -t nat -A PREROUTING -d $EXTERNALIP -p $PROTO --dport $EXTRENALPORT -j DNAT --to-dest $INTERNALIP:$INTERNALPORT
@@ -651,7 +651,7 @@ iptables -t nat -A PREROUTING -d $EXTERNALIP -p $PROTO --dport $EXTRENALPORT -j 
 # May Not be needed. Enable below command if the first one alone does not work.
 #iptables -t filter -A INPUT -p $PROTO -d $INTERNALIP --dport $EXTERNALPORT -j ACCEPT
 
-# Forward vClient to internet if you haven't done so allready
+# Forward Backend to internet if you haven't done so allready
 iptables -t nat -A POSTROUTING -s $INTERNALIP -j SNAT --to-source $EXTERNALIP
 ```
 
@@ -666,15 +666,15 @@ To get it to auto apply at boot. Drop this command in the bottom of `softether-i
 
 ## Optional- Range Port Forwarding
 
-If 1:1 NAT is off the table, but you are using an application such as an FTP Server and need multiple ports opened for it to function. Here is an example on opening a port range. Please note that the VPS and vClient must forward the same port range.
+If 1:1 NAT is off the table, but you are using an application such as an FTP Server and need multiple ports opened for it to function. Here is an example on opening a port range. Please note that the VPS and Backend must forward the same port range.
 
-**Based on my testing, Port Forwarding in IPtables takes president over local VPS applications listening on an IP/Port. Please keep that in mind when allocating ports to vClients!**
+**Based on my testing, Port Forwarding in IPtables takes president over local VPS applications listening on an IP/Port. Please keep that in mind when allocating ports to Backends!**
 
 `sudo nano portforwardB.sh`
 
 ```
 EXTERNALIP=155.222.76.33 #The IP public address you want the port to be open on
-CLIENTIP=172.18.96.69 #The vClient's IP Address where you want to send traffic directed at the port
+CLIENTIP=172.18.96.69 #The Backend's IP Address where you want to send traffic directed at the port
 PORTSTART=32400 #The port at the begining of the range.
 PORTEND=32555 #The port at the end of the range.
 PROTO=tcp #The protocol of the application
@@ -684,7 +684,7 @@ iptables -t nat -A POSTROUTING -d $CLIENTIP -p $PROTO --dport $PORTSTART:$PORTEN
 # May Not be needed. Enable below command if the first one alone does not work.
 #iptables -t nat -A INPUT -p $PROTO --dport $PORTSTART:$PORTEND -j ACCEPT
 
-# Forward vClient to internet if you haven't done so allready
+# Forward Backend to internet if you haven't done so allready
 iptables -t nat -A POSTROUTING -s $INTERNALIP -j SNAT --to-source $EXTERNALIP
 ```
 
@@ -717,16 +717,18 @@ There is a PR in the works that will allow for multi-domain certifcates which wi
 
 4. Advertise this as a way for "Advance" users to host their own VPNAzure-like service 
 
-~~5. (Maybe) build Let's Encrypt into SoftEther for easy cert gen. Or help me find a way for vClients to generate their own certifcates.~~
+~~5. (Maybe) build Let's Encrypt into SoftEther for easy cert gen. Or help me find a way for Backends to generate their own certifcates.~~
 
 This is probobly pointless.
 
 6. ~~Help me smooth this out by adding more automation~~ and maybe even implment this as an offical method in the SoftEther Software.
 
-I added many scripts to help automate the process. However it can be improved by incorparating the vClient portion into SE Server Itself.
+I added many scripts to help automate the process. However it can be improved by incorparating the Backend portion into SE Server Itself.
 
-7. As I learn more I will keep adding more to this. However I am considering splitting this up into multiple pages due to the fact that some of the optional stuff goes a little off topic. I may also split the Sevrer and vClient into seprate articles to help get users settled.
+7. As I learn more I will keep adding more to this. However I am considering splitting this up into multiple pages due to the fact that some of the optional stuff goes a little off topic. I may also split the Sevrer and Backend into seprate articles to help get users settled.
 
 ## Final Note
 
 Thank You. This took a long time and I hope it benifits the community. I will be happy to see users push this to it's limits and share their results and even suggest improvements. We will continute discussion on this in my [post](https://github.com/SoftEtherVPN/SoftEtherVPN/discussions/1473) 
+
+  
